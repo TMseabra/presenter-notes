@@ -42,6 +42,11 @@ body.only-notes #notes { flex: 1; }
 [hidden] { display: none !important; }
 #notes pre.plain { font-size: 1em; }
 #pad { flex: 2; display: flex; flex-direction: column; min-width: 0; background: #161616; }
+#pagebar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #1c1c1c; border-bottom: 1px solid #333; font-size: 13px; }
+#pagebar .lbl { color: #999; }
+#pagebar input { flex: 1; max-width: 260px; padding: 3px 8px; }
+#pagebar button { padding: 3px 9px; }
+body.light #pagebar { background: #e6e6e6; border-bottom-color: #ccc; }
 #padbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; background: #1c1c1c; border-bottom: 1px solid #333; font-size: 13px; }
 #padbar .sep { width: 1px; height: 20px; background: #444; margin: 0 4px; }
 #padbar .lbl { color: #999; }

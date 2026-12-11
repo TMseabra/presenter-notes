@@ -49,8 +49,8 @@ function send(channel, data) {
 
 function registerShortcuts() {
   // Global, so they work while VS Code has focus.
-  globalShortcut.register('CommandOrControl+Alt+Right', () => send('note:next'))
-  globalShortcut.register('CommandOrControl+Alt+Left', () => send('note:prev'))
+  globalShortcut.register('CommandOrControl+Shift+Right', () => send('note:next'))
+  globalShortcut.register('CommandOrControl+Shift+Left', () => send('note:prev'))
   globalShortcut.register('CommandOrControl+Alt+Space', () => send('teleprompter:toggle'))
   // Scroll the notes while another app (VS Code) has focus.
   globalShortcut.register('CommandOrControl+Shift+Up', () => send('notes:scroll', -1))

@@ -23,11 +23,21 @@ function setNotes(md, keepPosition, fileName) {
   rawText = md
   if (fileName !== undefined) { plainMode = isPlainFile(fileName); applyFont() }
   sections = plainMode ? (md.trim() ? [md] : []) : splitSections(md)
-  const outline = $('outline')
-  outline.innerHTML = ''
-  sections.forEach((s, i) => outline.add(new Option(`${i + 1}. ${plainMode ? 'Full text' : sectionTitle(s)}`, String(i))))
   current = keepPosition ? Math.min(current, Math.max(0, sections.length - 1)) : 0
   showNote(keepPosition)
+}
+
+// The header's page list, counter and arrows follow whatever is on screen: notepad pages or note sections.
+function updateNav() {
+  const outline = $('outline')
+  const names = mode === 'pad'
+    ? pages.map((p, i) => `${i + 1}. ${p.name}`)
+    : sections.map((s, i) => `${i + 1}. ${plainMode ? 'Full text' : sectionTitle(s)}`)
+  const idx = mode === 'pad' ? padCur : current
+  outline.innerHTML = ''
+  names.forEach((n, i) => outline.add(new Option(n, String(i))))
+  outline.value = String(idx)
+  $('counter').textContent = `${names.length ? idx + 1 : 0}/${names.length}`
 }
 
 function showNote(keepScroll) {
@@ -35,11 +45,11 @@ function showNote(keepScroll) {
   const render = plainMode ? renderPlain : renderMarkdown
   notesEl.innerHTML = sections.length ? render(sections[current]) : '<p>No notes loaded.</p>'
   notesEl.scrollTop = keepScroll ? top : 0
-  $('counter').textContent = `${sections.length ? current + 1 : 0}/${sections.length}`
-  $('outline').value = String(current)
+  updateNav()
 }
 
 function goTo(index) {
+  if (mode === 'pad') return goToPadPage(index)
   if (!sections.length) return
   const target = Math.min(sections.length - 1, Math.max(0, index))
   if (target === current) return // already there: keep the reading position
@@ -47,7 +57,7 @@ function goTo(index) {
   showNote()
 }
 
-function go(delta) { goTo(current + delta) }
+function go(delta) { goTo((mode === 'pad' ? padCur : current) + delta) }
 
 // ---------- Preview ----------
 
@@ -157,12 +167,77 @@ pad.addEventListener('paste', e => {
   document.execCommand('insertText', false, e.clipboardData.getData('text/plain'))
 })
 
+// Up to 20 notepad pages, each with its own name and text.
+const MAX_PAGES = 20
+let pages = [{ name: 'Slide 1', html: '' }]
+let padCur = 0
+try {
+  const saved = JSON.parse(localStorage.getItem('padPages'))
+  if (saved && Array.isArray(saved.pages) && saved.pages.length) {
+    pages = saved.pages.slice(0, MAX_PAGES).map((p, i) => ({ name: String(p.name || `Slide ${i + 1}`), html: String(p.html || '') }))
+    padCur = Math.min(pages.length - 1, Math.max(0, saved.cur | 0))
+  } else {
+    // First run with pages: the old single notepad text becomes page 1.
+    const old = localStorage.getItem('padHtml')
+    if (old) pages[0].html = old
+    else if (settings.pasted) pages[0].html = settings.pasted.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  }
+} catch {}
+
+function persistPages() { try { localStorage.setItem('padPages', JSON.stringify({ pages, cur: padCur })) } catch {} }
 let padSaveTimer = null
 function savePad() {
+  pages[padCur].html = pad.innerHTML // keep memory current right away; the disk write can wait
   clearTimeout(padSaveTimer)
-  padSaveTimer = setTimeout(() => { try { localStorage.setItem('padHtml', pad.innerHTML) } catch {} }, 300)
+  padSaveTimer = setTimeout(persistPages, 300)
 }
 pad.addEventListener('input', savePad)
+
+function renderPad() {
+  pad.innerHTML = pages[padCur].html
+  pad.scrollTop = 0
+  $('pagename').value = pages[padCur].name
+  $('pagenew').disabled = pages.length >= MAX_PAGES
+  $('pagedel').disabled = pages.length <= 1
+  updateNav()
+}
+function goToPadPage(index) {
+  const target = Math.min(pages.length - 1, Math.max(0, index))
+  if (target === padCur) return
+  pages[padCur].html = pad.innerHTML // save the page we are leaving
+  padCur = target
+  persistPages()
+  renderPad()
+}
+$('pagename').oninput = e => {
+  pages[padCur].name = e.target.value
+  persistPages()
+  const opt = $('outline').options[padCur]
+  if (opt) opt.text = `${padCur + 1}. ${e.target.value}`
+}
+$('pagenew').onclick = () => {
+  if (pages.length >= MAX_PAGES) return
+  pages[padCur].html = pad.innerHTML
+  pages.splice(padCur + 1, 0, { name: `Slide ${padCur + 2}`, html: '' })
+  padCur++
+  persistPages()
+  renderPad()
+  $('pagename').select()
+}
+$('pagedel').onclick = () => {
+  if (pages.length <= 1) return
+  if (pages[padCur].html.trim() && !confirm(`Delete "${pages[padCur].name}" and its text?`)) return
+  pages.splice(padCur, 1)
+  padCur = Math.min(padCur, pages.length - 1)
+  persistPages()
+  renderPad()
+}
+// Back to the default names (Slide 1, Slide 2, ...); the text is kept.
+$('pagereset').onclick = () => {
+  pages.forEach((p, i) => { p.name = `Slide ${i + 1}` })
+  persistPages()
+  renderPad()
+}
 
 // Clicking a toolbar control must not lose the selection inside the pad.
 let savedRange = null
@@ -192,12 +267,7 @@ $('padreset').onclick = () => format('removeFormat')
 $('padsize-').onclick = () => { if (mode === 'pad') changeFont(-1) }
 $('padsize+').onclick = () => { if (mode === 'pad') changeFont(1) }
 
-// Restore what was typed last time (or the text pasted with the old "Paste text" box).
-try {
-  const saved = localStorage.getItem('padHtml')
-  if (saved) pad.innerHTML = saved
-  else if (settings.pasted) pad.textContent = settings.pasted
-} catch {}
+renderPad()
 
 // Two modes share the right-hand side: the notepad (default) and notes loaded from a file.
 function setMode(next) {
@@ -207,6 +277,7 @@ function setMode(next) {
   $('mode').textContent = mode === 'pad' ? 'Open a notes file' : 'Back to notepad'
   settings.mode = mode
   saveSettings()
+  updateNav()
 }
 const scroller = () => (mode === 'pad' ? pad : notesEl)
 $('mode').onclick = () => setMode(mode === 'pad' ? 'notes' : 'pad')
@@ -309,7 +380,11 @@ for (const [id, key, apply] of [['ontop', 'ontop', window.api.setAlwaysOnTop], [
 
 $('display').onchange = e => startPreview(e.target.value)
 $('open').onclick = async () => { const r = await window.api.openNotes(); if (r) { setNotes(r.content, false, r.filePath); setMode('notes') } }
-$('outline').onchange = e => { current = Number(e.target.value); showNote(); e.target.blur() }
+$('outline').onchange = e => {
+  if (mode === 'pad') goToPadPage(Number(e.target.value))
+  else { current = Number(e.target.value); showNote() }
+  e.target.blur()
+}
 $('prev').onclick = () => go(-1)
 $('next').onclick = () => go(1)
 $('tele').onclick = toggleTeleprompter
@@ -339,7 +414,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') go(1)
   else if (e.key === 'ArrowLeft') go(-1)
   else if (e.key === 'Home') goTo(0)
-  else if (e.key === 'End') goTo(sections.length - 1)
+  else if (e.key === 'End') goTo(mode === 'pad' ? pages.length - 1 : sections.length - 1)
   else if (/^[1-9]$/.test(e.key)) goTo(Number(e.key) - 1)
   else if (e.key === 't' || e.key === 'T') toggleTheme()
   else if (e.key === 'p' || e.key === 'P') toggleFreeze()

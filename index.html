@@ -13,9 +13,9 @@
     <select id="outline" title="Jump to a note"></select>
     <button id="mode" title="Switch between your notepad and a notes file"></button>
     <button id="open">Open notes…</button>
-    <button id="prev" title="Ctrl+Alt+Left">◀</button>
+    <button id="prev" title="Ctrl+Shift+Left">◀</button>
     <span id="counter">0/0</span>
-    <button id="next" title="Ctrl+Alt+Right">▶</button>
+    <button id="next" title="Ctrl+Shift+Right">▶</button>
     <button id="tele" title="Ctrl+Alt+Space">Teleprompter</button>
     <label class="check"><input type="checkbox" id="ontop"> Always on top</label>
     <label class="check"><input type="checkbox" id="hide"> Hide from screen sharing</label>
@@ -36,7 +36,7 @@
   <div id="hints">
     <span class="grp">From anywhere, even in VS Code:</span>
     <span><kbd>Ctrl+Shift+Z</kbd> / <kbd>Ctrl+Shift+X</kbd> scroll notes up / down</span>
-    <span><kbd>Ctrl+Alt+&larr;</kbd> / <kbd>Ctrl+Alt+&rarr;</kbd> previous / next note</span>
+    <span><kbd>Ctrl+Shift+&larr;</kbd> / <kbd>Ctrl+Shift+&rarr;</kbd> previous / next page</span>
     <span><kbd>Ctrl+Alt+H</kbd> clean view (only the preview)</span>
     <span class="grp">In this window:</span>
     <span><kbd>S</kbd> notes left / right</span>
@@ -52,6 +52,13 @@
     <div id="divider" title="Drag to resize (double-click to reset)"></div>
     <section id="notes"></section>
     <section id="pad">
+      <div id="pagebar">
+        <span class="lbl">Page name</span>
+        <input id="pagename" type="text" maxlength="40" title="Rename this page">
+        <button id="pagenew" title="Add a page after this one (up to 20)">+ Page</button>
+        <button id="pagedel" title="Delete this page">Delete page</button>
+        <button id="pagereset" title="Rename every page back to Slide 1, Slide 2, ... (text is kept)">Reset names</button>
+      </div>
       <div id="padbar">
         <button data-cmd="bold" title="Bold"><b>B</b></button>
         <button data-cmd="italic" title="Italic"><i>I</i></button>
